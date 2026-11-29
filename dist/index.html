@@ -42,7 +42,7 @@
       </nav>
       <div class="side-user">
         <div class="avatar">م</div>
-        <div><strong>محمد مرسال</strong><span>أدمن عام</span></div>
+        <div><strong>محمد رمضان</strong><span>أدمن عام</span></div>
         <button class="icon-btn" id="sideLogoutBtn" aria-label="تسجيل الخروج"><i data-lucide="log-out"></i></button>
       </div>
     </aside>
@@ -70,7 +70,7 @@
           <div class="dropdown-wrap">
             <button class="profile-chip" id="profileBtn"><span class="avatar small">م</span><span>أدمن عام</span><i data-lucide="chevron-down"></i></button>
             <div class="dropdown-menu" id="profileDropdown">
-              <div class="dropdown-header"><span>محمد مرسال (أدمن عام)</span></div>
+              <div class="dropdown-header"><span>محمد رمضان (أدمن عام)</span></div>
               <div class="dropdown-list">
                 <button class="dropdown-item" id="menuSupabase"><i data-lucide="database"></i><span>إعدادات قاعدة بيانات Supabase</span></button>
                 <button class="dropdown-item" id="menuResetData"><i data-lucide="rotate-ccw"></i><span>استعادة البيانات الافتراضية</span></button>
@@ -231,6 +231,25 @@
                     <span class="size-val" id="valLogoSize">58px</span>
                     <button type="button" class="btn-size-step" id="btnIncLogo" title="تكبير اللوجو">+</button>
                   </div>
+                  <!-- خط نص السطرين تحت لوجو الجامعة -->
+                  <div class="size-control-box" title="حجم خط السطرين تحت لوجو الجامعة">
+                    <span class="size-lbl">نص هيدر:</span>
+                    <button type="button" class="btn-size-step" id="btnDecSubFont" title="تصغير خط النص">a-</button>
+                    <span class="size-val" id="valSubFontSize">11px</span>
+                    <button type="button" class="btn-size-step" id="btnIncSubFont" title="تكبير خط النص">a+</button>
+                  </div>
+                  <!-- محاذاة السطرين النصيين -->
+                  <div class="size-control-box" title="محاذاة نص الهيدر">
+                    <span class="size-lbl">محاذاة:</span>
+                    <button type="button" class="btn-size-step btn-align" id="btnAlignRight" title="محاذاة لليمين">&#x2190;</button>
+                    <button type="button" class="btn-size-step btn-align" id="btnAlignCenter" title="توسيط">&#x2261;</button>
+                    <button type="button" class="btn-size-step btn-align" id="btnAlignLeft" title="محاذاة لليسار">&#x2192;</button>
+                  </div>
+                  <!-- لون خلفية عناوين الجدول -->
+                  <div class="size-control-box" title="لون خلفية رأس الجدول">
+                    <span class="size-lbl">لون العنوان:</span>
+                    <input type="color" id="repTableHeaderColor" value="#073b67" title="لون خلفية عناوين الجدول" style="width:28px;height:24px;padding:1px;border:1px solid #cbd5e1;border-radius:4px;cursor:pointer;background:none">
+                  </div>
                 </div>
               </div>
 
@@ -252,17 +271,24 @@
             <div class="report-a4-sheet" id="reportA4Sheet">
               <!-- ترويسة التقرير الرسمية بدون نصوص تحت اللوجوهات -->
               <header class="rep-header" id="repHeader">
-                <div class="rep-header-logo-box rep-header-right">
-                  <img src="assets/student-union.png" alt="شعار اتحاد الطلاب" class="rep-header-logo" id="repUnionLogo">
+                <!-- يمين: لوجو جامعة الإسكندرية + سطرين نصيين قابلين للتعديل -->
+                <div class="rep-header-right-block" id="repRightBlock">
+                  <img src="assets/alexandria-university.png" alt="شعار جامعة الإسكندرية" class="rep-header-logo" id="repUniLogo">
+                  <div class="rep-header-text-block" id="repUniTextBlock">
+                    <div class="rep-header-line" contenteditable="true" id="repLine1" spellcheck="false">الإدارة العامة لرعاية الشباب</div>
+                    <div class="rep-header-line" contenteditable="true" id="repLine2" spellcheck="false">اتحاد طلاب الجامعة</div>
+                  </div>
                 </div>
 
+                <!-- وسط: تقرير + إدارة اتحاد طلاب الجامعة -->
                 <div class="rep-header-center">
                   <div class="rep-main-title" contenteditable="true" id="repMainTitle" spellcheck="false">تـقـــرير</div>
                   <div class="rep-sub-title" contenteditable="true" id="repSubTitle" spellcheck="false">إدارة اتحاد طلاب الجامعة</div>
                 </div>
 
-                <div class="rep-header-logo-box rep-header-left">
-                  <img src="assets/alexandria-university.png" alt="شعار جامعة الإسكندرية" class="rep-header-logo" id="repUniLogo">
+                <!-- يسار: لوجو اتحاد الطلاب فقط -->
+                <div class="rep-header-left-block" id="repLeftBlock">
+                  <img src="assets/student-union.png" alt="شعار اتحاد الطلاب" class="rep-header-logo" id="repUnionLogo">
                 </div>
               </header>
 

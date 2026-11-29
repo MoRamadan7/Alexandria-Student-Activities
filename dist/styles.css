@@ -2979,6 +2979,48 @@ tbody tr:hover { background: #f8fbfe; }
   justify-content: flex-end;
 }
 
+/* New header blocks for uni logo + text (right) and union logo (left) */
+.rep-header-right-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  width: 36%;
+  flex-shrink: 0;
+}
+
+.rep-header-text-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  margin-top: 4px;
+}
+
+.rep-header-line {
+  font-size: 11px;
+  font-weight: 700;
+  color: #073b67;
+  outline: none;
+  border-radius: 3px;
+  padding: 1px 3px;
+  line-height: 1.4;
+  text-align: right;
+  min-height: 14px;
+}
+.rep-header-line:hover,
+.rep-header-line:focus {
+  background: #f0f7ff;
+  outline: 1px dashed #0b5aa5;
+}
+
+.rep-header-left-block {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 10%;
+  flex-shrink: 0;
+}
+
 .rep-header-logo {
   width: 58px;
   height: 58px;
@@ -3089,8 +3131,8 @@ tbody tr:hover { background: #f8fbfe; }
 
 .rep-table {
   width: 100%;
-  border-collapse: collapse;
-  border: 1.5px solid #073b67;
+  border-collapse: collapse !important;
+  border: 2px solid #073b67 !important;
   font-size: 11px;
   table-layout: fixed;
 }
@@ -3101,7 +3143,7 @@ tbody tr:hover { background: #f8fbfe; }
   font-weight: 800;
   text-align: center;
   vertical-align: middle;
-  border: 1px solid #1e3a5f;
+  border: 1.5px solid #073b67 !important;
   padding: 5px 3px;
   font-size: 11px;
   line-height: 1.25;
@@ -3111,10 +3153,11 @@ tbody tr:hover { background: #f8fbfe; }
   background: #0b5aa5;
   font-size: 10px;
   padding: 4px 2px;
+  border: 1.5px solid #073b67 !important;
 }
 
 .rep-table td {
-  border: 1px solid #94a3b8;
+  border: 1.5px solid #073b67 !important;
   padding: 6px 4px;
   text-align: center;
   vertical-align: middle;
@@ -3166,12 +3209,14 @@ tbody tr:hover { background: #f8fbfe; }
 .rep-photo-cell {
   width: 50%;
   height: 50%;
-  border: 1px solid #cbd5e1;
+  max-height: 155px;
+  border: 1.5px solid #cbd5e1;
   padding: 4px;
   vertical-align: middle;
   text-align: center;
   background: #ffffff;
   position: relative;
+  overflow: hidden;
 }
 
 .slot-placeholder {
@@ -3419,6 +3464,7 @@ tbody tr:hover { background: #f8fbfe; }
     flex-direction: column !important;
     justify-content: space-between !important;
   }
+  .rep-table th, .rep-table td { border: 1.5px solid #073b67 !important; }
   .rep-table th {
     background: #073b67 !important;
     color: #ffffff !important;
@@ -3436,4 +3482,10 @@ tbody tr:hover { background: #f8fbfe; }
     border-color: #cbd5e1 !important;
     background: #ffffff !important;
   }
+}
+
+.btn-align.active {
+  background: #0b5aa5;
+  color: #fff;
+  border-color: #073b67;
 }

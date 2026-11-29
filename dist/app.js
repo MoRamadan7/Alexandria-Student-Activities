@@ -60,12 +60,12 @@ const defaultEntities = [
 ];
 
 const defaultUsers = [
-  { id: 1, name: 'محمد مرسال', email: 'mohamed@example.com', role: 'أدمن عام', last: 'الآن', status: 'نشط' },
+  { id: 1, name: 'محمد رمضان', email: 'mohamed.ramadan50060@gmail.com', role: 'أدمن عام', last: 'الآن', status: 'نشط' },
   { id: 2, name: 'شهاب محروس', email: 'shehab@example.com', role: 'أدمن عام', last: 'الآن', status: 'نشط' }
 ];
 
 // Production Cache Versioning (Auto-cleans stale dummy test records)
-const APP_DATA_VERSION = 'v2_live_production_clean_100';
+const APP_DATA_VERSION = 'v2_live_production_clean_101';
 if (typeof localStorage !== 'undefined' && localStorage.getItem('asa_data_version') !== APP_DATA_VERSION) {
   localStorage.removeItem('asa_students');
   localStorage.removeItem('asa_events');
@@ -2272,7 +2272,7 @@ function openForm(type, data = null) {
           <input type="date" id="banTo">
         </label>
         <label>المسؤول المعتمد للقرار
-          <input id="banBy" value="محمد مرسال">
+          <input id="banBy" value="محمد رمضان">
         </label>
         <label class="full">سبب الحظر والسند الإداري
           <textarea id="banReason" required placeholder="اكتب المخالفة والقرار الإداري الموثق..."></textarea>
@@ -2609,7 +2609,7 @@ function buildWordDocHTML(cfg) {
         ${sigs.map(sig => `
           <td style="border:0;width:${sigColWidth};text-align:center;vertical-align:top;padding:10px 15px;">
             <strong style="color:${cfg.themeColor || '#073b67'};font-size:12.5pt;display:block;margin-bottom:8px">${sig.role}</strong>
-            <div style="height:65px;"></div>
+            <div style="height:${cfg.sigSpaceHeight || 65}px;"></div>
             <span style="font-size:12pt;font-weight:bold;color:#111;display:block">${sig.name}</span>
           </td>
         `).join('')}
@@ -5042,6 +5042,9 @@ let reportPhotoSlots = [null, null, null, null]; // Exactly 4 slots: [{ id, data
 let selectedReportEventId = null;
 let currentTableFontSize = 11; // px
 let currentLogoSize = 58; // px
+let currentSubFontSize = 11; // px - font for the two header text lines
+let currentHeaderTextAlign = 'right'; // alignment for rep-header-line divs
+let currentTableHeaderColor = '#073b67'; // header bg color
 
 const DEFAULT_COMMITTEES = [
   'اتحاد طلاب الجامعة',
@@ -5220,6 +5223,56 @@ function initReportPage() {
     };
   }
 
+  // Sub-Font Size Steppers (نص الهيدر تحت لوجو الجامعة)
+  const btnIncSubFont = $('#btnIncSubFont');
+  const btnDecSubFont = $('#btnDecSubFont');
+  if (btnIncSubFont) {
+    btnIncSubFont.onclick = () => {
+      if (currentSubFontSize < 18) {
+        currentSubFontSize += 1;
+        applySubFontSize();
+      }
+    };
+  }
+  if (btnDecSubFont) {
+    btnDecSubFont.onclick = () => {
+      if (currentSubFontSize > 8) {
+        currentSubFontSize -= 1;
+        applySubFontSize();
+      }
+    };
+  }
+
+  // Header text alignment buttons
+  const btnAlignRight = $('#btnAlignRight');
+  const btnAlignCenter = $('#btnAlignCenter');
+  const btnAlignLeft = $('#btnAlignLeft');
+  function setHeaderAlign(align) {
+    currentHeaderTextAlign = align;
+    ['repLine1', 'repLine2'].forEach(id => {
+      const el = $('#' + id);
+      if (el) el.style.textAlign = align;
+    });
+    // highlight active button
+    [btnAlignRight, btnAlignCenter, btnAlignLeft].forEach(b => { if (b) b.classList.remove('active'); });
+    const activeBtn = align === 'right' ? btnAlignRight : align === 'center' ? btnAlignCenter : btnAlignLeft;
+    if (activeBtn) activeBtn.classList.add('active');
+  }
+  if (btnAlignRight) btnAlignRight.onclick = () => setHeaderAlign('right');
+  if (btnAlignCenter) btnAlignCenter.onclick = () => setHeaderAlign('center');
+  if (btnAlignLeft) btnAlignLeft.onclick = () => setHeaderAlign('left');
+  // Apply default
+  setHeaderAlign('right');
+
+  // Table header color picker
+  const headerColorPicker = $('#repTableHeaderColor');
+  if (headerColorPicker) {
+    headerColorPicker.oninput = () => {
+      currentTableHeaderColor = headerColorPicker.value;
+      applyTableHeaderColor();
+    };
+  }
+
   if (resetBtn) {
     resetBtn.onclick = () => {
       if (confirm('هل ترغب في إعادة تعيين كافة بيانات التقرير للوضع الافتراضي؟')) {
@@ -5242,6 +5295,8 @@ function initReportPage() {
   renderReportPhotoSlots();
   applyTableFontSize();
   applyLogoSize();
+  applySubFontSize();
+  applyTableHeaderColor();
 }
 
 function applyTableFontSize() {
@@ -5265,6 +5320,20 @@ function applyLogoSize() {
   const val = $('#valLogoSize');
   if (val) val.innerText = currentLogoSize + 'px';
 }
+
+function applySubFontSize() {
+  ['repLine1', 'repLine2'].forEach(id => {
+    const el = $('#' + id);
+    if (el) el.style.fontSize = currentSubFontSize + 'px';
+  });
+  const val = $('#valSubFontSize');
+  if (val) val.innerText = currentSubFontSize + 'px';
+}
+
+function applyTableHeaderColor() {
+  $$('.rep-table th').forEach(th => { th.style.background = currentTableHeaderColor; });
+}
+
 
 function populateReportEvents() {
   const selector = $('#reportEventSelector');
@@ -5546,8 +5615,17 @@ function resetReportData() {
 
   currentTableFontSize = 11;
   currentLogoSize = 58;
+  currentSubFontSize = 11;
+  currentHeaderTextAlign = 'right';
+  currentTableHeaderColor = '#073b67';
   applyTableFontSize();
   applyLogoSize();
+  applySubFontSize();
+  applyTableHeaderColor();
+  // Reset header lines text
+  const repLine1 = $('#repLine1'); if (repLine1) { repLine1.innerText = 'الإدارة العامة لرعاية الشباب'; repLine1.style.textAlign = 'right'; }
+  const repLine2 = $('#repLine2'); if (repLine2) { repLine2.innerText = 'اتحاد طلاب الجامعة'; repLine2.style.textAlign = 'right'; }
+  const hcp = $('#repTableHeaderColor'); if (hcp) hcp.value = '#073b67';
 }
 
 function exportReportToWord() {
@@ -5567,7 +5645,12 @@ function exportReportToWord() {
     sigName: ($('#repSigName') ? $('#repSigName').innerText.trim() : 'أ \\ محمد فوزى'),
     slots: reportPhotoSlots,
     logoSize: currentLogoSize,
-    fontSize: currentTableFontSize
+    fontSize: currentTableFontSize,
+    line1: ($('#repLine1') || {}).innerText || 'الإدارة العامة لرعاية الشباب',
+    line2: ($('#repLine2') || {}).innerText || 'اتحاد طلاب الجامعة',
+    subFontSize: currentSubFontSize,
+    headerTextAlign: currentHeaderTextAlign,
+    tableHeaderColor: currentTableHeaderColor
   };
 
   const wordHtml = buildEventReportWordDocHTML(reportData);
@@ -5660,12 +5743,12 @@ function buildEventReportWordDocHTML(d) {
   <!-- Official Table: Exact RTL Order (Date -> Place -> Beneficiaries -> Desc -> Committee) -->
   <table border="1" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border:1.5pt solid #073b67;margin-top:4pt;margin-bottom:6pt;text-align:center;direction:rtl;table-layout:fixed;">
     <thead>
-      <tr style="background:#073b67;color:#ffffff;">
-        <th colspan="2" style="width:18%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">تاريخ التنفيذ</th>
-        <th rowspan="2" style="width:16%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">مكان التنفيذ</th>
-        <th colspan="2" style="width:14%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">عدد المستفيدين</th>
-        <th rowspan="2" style="width:36%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 4pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">وصف تفصيلي للنشاط</th>
-        <th rowspan="2" style="width:16%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">اللجنة</th>
+      <tr style="background:${d.tableHeaderColor || '#073b67'};color:#ffffff;">
+        <th colspan="2" style="width:18%;background:${d.tableHeaderColor || '#073b67'};color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">تاريخ التنفيذ</th>
+        <th rowspan="2" style="width:16%;background:${d.tableHeaderColor || '#073b67'};color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">مكان التنفيذ</th>
+        <th colspan="2" style="width:14%;background:${d.tableHeaderColor || '#073b67'};color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">عدد المستفيدين</th>
+        <th rowspan="2" style="width:36%;background:${d.tableHeaderColor || '#073b67'};color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 4pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">وصف تفصيلي للنشاط</th>
+        <th rowspan="2" style="width:16%;background:${d.tableHeaderColor || '#073b67'};color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">اللجنة</th>
       </tr>
       <tr style="background:#0b5aa5;color:#ffffff;">
         <th style="width:9%;background:#0b5aa5;color:#ffffff;border:1pt solid #1e3a5f;padding:4pt 2pt;font-size:9pt;font-weight:bold;text-align:center;vertical-align:middle;">بدء النشاط</th>
