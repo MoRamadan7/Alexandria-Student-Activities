@@ -162,7 +162,7 @@
             </div>
           </div>
 
-          <!-- شريط أدوات التحكم واختيار الفاعلية والصور -->
+          <!-- شريط أدوات التحكم واختيار الفاعلية والصور وتعديل المقاسات -->
           <div class="panel report-toolbar no-print">
             <div class="report-toolbar-grid">
               <div>
@@ -176,9 +176,29 @@
               </div>
 
               <div>
+                <label for="reportCommitteeSelect" class="report-label">
+                  <i data-lucide="users-round"></i>
+                  <span>لجنة النشاط (اختر أو أضف جديدة):</span>
+                </label>
+                <div style="display:flex;gap:6px">
+                  <select id="reportCommitteeSelect" class="report-select" style="flex:1">
+                    <option value="اتحاد طلاب الجامعة">اتحاد طلاب الجامعة</option>
+                    <option value="لجنة الأسر الطلابية">لجنة الأسر الطلابية</option>
+                    <option value="اللجنة الرياضية">اللجنة الرياضية</option>
+                    <option value="اللجنة الثقافية والإعلامية">اللجنة الثقافية والإعلامية</option>
+                    <option value="لجنة الجوالة والخدمة العامة">لجنة الجوالة والخدمة العامة</option>
+                    <option value="اللجنة الفنية">اللجنة الفنية</option>
+                    <option value="اللجنة الاجتماعية والرحلات">اللجنة الاجتماعية والرحلات</option>
+                    <option value="اللجنة العلمية والتكنولوجية">اللجنة العلمية والتكنولوجية</option>
+                    <option value="__custom__">➕ كتابة اسم لجنة جديدة...</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
                 <label class="report-label">
                   <i data-lucide="camera"></i>
-                  <span>إرفاق صور توثيق الفاعلية (حتى 4 صور):</span>
+                  <span>إرفاق صور توثيق الفاعلية (4 خلايا):</span>
                 </label>
                 <div style="display:flex;gap:8px">
                   <label class="btn secondary upload-btn-label">
@@ -192,6 +212,28 @@
                 </div>
               </div>
 
+              <!-- أدوات التحكم في أحجام الخطوط واللوجوهات -->
+              <div class="report-size-controls">
+                <label class="report-label">
+                  <i data-lucide="type"></i>
+                  <span>التحكم في مقاسات الخط واللوجوهات:</span>
+                </label>
+                <div class="size-btn-group">
+                  <div class="size-control-box" title="تكبير / تصغير خط الجدول">
+                    <span class="size-lbl">الخط:</span>
+                    <button type="button" class="btn-size-step" id="btnDecFont" title="تصغير حجم الخط">A-</button>
+                    <span class="size-val" id="valTableFontSize">11px</span>
+                    <button type="button" class="btn-size-step" id="btnIncFont" title="تكبير حجم الخط">A+</button>
+                  </div>
+                  <div class="size-control-box" title="تكبير / تصغير حجم شعارات الهيدر">
+                    <span class="size-lbl">اللوجو:</span>
+                    <button type="button" class="btn-size-step" id="btnDecLogo" title="تصغير اللوجو">-</button>
+                    <span class="size-val" id="valLogoSize">58px</span>
+                    <button type="button" class="btn-size-step" id="btnIncLogo" title="تكبير اللوجو">+</button>
+                  </div>
+                </div>
+              </div>
+
               <div style="display:flex;gap:8px;align-items:flex-end">
                 <button type="button" class="btn ghost reset-btn" id="btnResetReportForm">
                   <i data-lucide="rotate-ccw"></i>
@@ -201,88 +243,83 @@
             </div>
             <div class="report-tip">
               <i data-lucide="info"></i>
-              <span>💡 يمكنك التعديل والكتابة بحرية داخل أي خلية أو نص في ورقة التقرير بالأسفل (Live Editable) قبل التصدير.</span>
+              <span>💡 صفحة واحدة A4 مضمونة 100%: يمكنك النقر والكتابة مباشرة داخل أي خلية أو نص أو عنوان بالتقرير قبل التصدير.</span>
             </div>
           </div>
 
           <!-- ورقة التقرير الرسمية A4 بورتيريه -->
           <div class="report-paper-container">
             <div class="report-a4-sheet" id="reportA4Sheet">
-              <!-- ترويسة التقرير الرسمية -->
-              <header class="rep-header">
-                <div class="rep-header-right">
-                  <img src="assets/alexandria-university.png" alt="شعار جامعة الإسكندرية" class="rep-header-logo">
-                  <div class="rep-header-titles">
-                    <strong>جامعة الإسكندرية</strong>
-                    <span>الإدارة العامة لرعاية الشباب</span>
-                    <span>إدارة اتحاد طلاب الجامعة</span>
-                  </div>
+              <!-- ترويسة التقرير الرسمية بدون نصوص تحت اللوجوهات -->
+              <header class="rep-header" id="repHeader">
+                <div class="rep-header-logo-box rep-header-right">
+                  <img src="assets/student-union.png" alt="شعار اتحاد الطلاب" class="rep-header-logo" id="repUnionLogo">
                 </div>
 
                 <div class="rep-header-center">
-                  <h1 class="rep-main-title">تـقـــرير</h1>
-                  <h2 class="rep-sub-title" contenteditable="true" id="repSubTitle">إدارة اتحاد طلاب الجامعة</h2>
+                  <div class="rep-main-title" contenteditable="true" id="repMainTitle" spellcheck="false">تـقـــرير</div>
+                  <div class="rep-sub-title" contenteditable="true" id="repSubTitle" spellcheck="false">إدارة اتحاد طلاب الجامعة</div>
                 </div>
 
-                <div class="rep-header-left">
-                  <img src="assets/student-union.png" alt="شعار اتحاد طلاب جامعة الإسكندرية" class="rep-header-logo">
-                  <div class="rep-header-titles">
-                    <strong>اتحاد الطلاب</strong>
-                    <span>جامعة الإسكندرية</span>
-                    <span id="repAcademicYear">العام الجامعي 2026 / 2027</span>
-                  </div>
+                <div class="rep-header-logo-box rep-header-left">
+                  <img src="assets/alexandria-university.png" alt="شعار جامعة الإسكندرية" class="rep-header-logo" id="repUniLogo">
                 </div>
               </header>
 
-              <!-- جدول الفاعلية الرسمي المعتمد من ملف الورد -->
+              <!-- جدول الفاعلية الرسمي المعتمد من ملف الورد (ترتيب الأعمدة الدقيق من اليمين لليسار) -->
               <div class="rep-table-wrap">
                 <table class="rep-table" id="reportOfficialTable">
                   <thead>
                     <tr>
-                      <th rowspan="2" class="th-committee">اللجنة</th>
-                      <th rowspan="2" class="th-desc">وصف تفصيلي للنشاط</th>
-                      <th colspan="2" class="th-beneficiaries">عدد المستفيدين</th>
-                      <th rowspan="2" class="th-place">مكان التنفيذ</th>
                       <th colspan="2" class="th-date">تاريخ التنفيذ</th>
+                      <th rowspan="2" class="th-place">مكان التنفيذ</th>
+                      <th colspan="2" class="th-beneficiaries">عدد المستفيدين</th>
+                      <th rowspan="2" class="th-desc">وصف تفصيلي للنشاط</th>
+                      <th rowspan="2" class="th-committee">اللجنة</th>
                     </tr>
                     <tr class="sub-row">
-                      <th class="th-sub">طلبة</th>
-                      <th class="th-sub">طالبات</th>
-                      <th class="th-sub">بدء النشاط</th>
-                      <th class="th-sub">انتهاء النشاط</th>
+                      <th class="th-sub th-start">بدء النشاط</th>
+                      <th class="th-sub th-end">انتهاء النشاط</th>
+                      <th class="th-sub th-males">طلبة</th>
+                      <th class="th-sub th-females">طالبات</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td class="td-committee" contenteditable="true" id="cellCommittee">اتحاد طلاب الجامعة</td>
-                      <td class="td-desc" contenteditable="true" id="cellDescription">اكتب هنا الوصف التفصيلي وأهداف ومحاور الفاعلية المنفذة...</td>
-                      <td class="td-num" contenteditable="true" id="cellMales">0</td>
-                      <td class="td-num" contenteditable="true" id="cellFemales">0</td>
-                      <td class="td-place" contenteditable="true" id="cellPlace">مركز المؤتمرات - سموحة</td>
-                      <td class="td-date" contenteditable="true" id="cellStartDate">--</td>
-                      <td class="td-date" contenteditable="true" id="cellEndDate">--</td>
+                      <td class="td-date" contenteditable="true" id="cellStartDate" spellcheck="false">--</td>
+                      <td class="td-date" contenteditable="true" id="cellEndDate" spellcheck="false">--</td>
+                      <td class="td-place" contenteditable="true" id="cellPlace" spellcheck="false">مركز المؤتمرات - سموحة</td>
+                      <td class="td-num" contenteditable="true" id="cellMales" spellcheck="false">0</td>
+                      <td class="td-num" contenteditable="true" id="cellFemales" spellcheck="false">0</td>
+                      <td class="td-desc" contenteditable="true" id="cellDescription" spellcheck="false">اكتب هنا الوصف التفصيلي وأهداف ومحاور الفاعلية المنفذة...</td>
+                      <td class="td-committee" contenteditable="true" id="cellCommittee" spellcheck="false">اتحاد طلاب الجامعة</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
-              <!-- قسم توثيق الصور المرفقة للفاعلية -->
+              <!-- جدول الـ 4 صور بالمقاس المتبقي من الصفحة (2x2) يملأ باقي الـ A4 بالكامل والصور تظهر كاملة -->
               <div class="rep-photos-wrapper" id="reportPhotosSection">
-                <div class="rep-photos-title">
-                  <i data-lucide="camera"></i>
-                  <span>جانب من التوثيق الفوتوغرافي لفاعليات النشاط:</span>
-                </div>
-                <div class="rep-photos-grid" id="reportPhotosGrid">
-                  <!-- تظهر الصور المرفقة هنا -->
-                </div>
+                <table class="rep-photos-table" id="reportPhotosTable">
+                  <tbody>
+                    <tr>
+                      <td class="rep-photo-cell" id="photoSlot0" data-slot="0"></td>
+                      <td class="rep-photo-cell" id="photoSlot1" data-slot="1"></td>
+                    </tr>
+                    <tr>
+                      <td class="rep-photo-cell" id="photoSlot2" data-slot="2"></td>
+                      <td class="rep-photo-cell" id="photoSlot3" data-slot="3"></td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
 
-              <!-- تذييل التقرير والتوقيع المعتمد -->
+              <!-- تذييل التقرير والتوقيع المعتمد أسفل الجدولين -->
               <footer class="rep-footer">
                 <div class="rep-signature-box">
-                  <strong class="rep-sig-role" contenteditable="true" id="repSigRole">مشرف عام الاتحاد</strong>
+                  <strong class="rep-sig-role" contenteditable="true" id="repSigRole" spellcheck="false">مشرف عام الاتحاد</strong>
                   <div class="rep-sig-space"></div>
-                  <strong class="rep-sig-name" contenteditable="true" id="repSigName">أ / محمد فوزي</strong>
+                  <strong class="rep-sig-name" contenteditable="true" id="repSigName" spellcheck="false">أ \ محمد فوزى</strong>
                 </div>
               </footer>
             </div>

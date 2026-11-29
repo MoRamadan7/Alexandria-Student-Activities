@@ -5038,16 +5038,90 @@ function toast(msg) {
 
 // 20. Official Event Report Engine (A4 Portrait, Word .doc & PDF Export)
 // ==========================================================================
-let reportPhotos = []; // [{ id, dataUrl, caption }]
+let reportPhotoSlots = [null, null, null, null]; // Exactly 4 slots: [{ id, dataUrl, caption }]
 let selectedReportEventId = null;
+let currentTableFontSize = 11; // px
+let currentLogoSize = 58; // px
+
+const DEFAULT_COMMITTEES = [
+  'اتحاد طلاب الجامعة',
+  'لجنة الأسر الطلابية',
+  'اللجنة الرياضية',
+  'اللجنة الثقافية والإعلامية',
+  'لجنة الجوالة والخدمة العامة',
+  'اللجنة الفنية',
+  'اللجنة الاجتماعية والرحلات',
+  'اللجنة العلمية والتكنولوجية'
+];
+
+function getReportCommittees() {
+  try {
+    const saved = localStorage.getItem('asa_custom_committees');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length) {
+        const set = new Set([...DEFAULT_COMMITTEES, ...parsed]);
+        return Array.from(set);
+      }
+    }
+  } catch (e) {
+    console.error('Error loading custom committees:', e);
+  }
+  return [...DEFAULT_COMMITTEES];
+}
+
+function saveCustomCommittee(name) {
+  if (!name || !name.trim()) return;
+  const clean = name.trim();
+  try {
+    const list = getReportCommittees();
+    if (!list.includes(clean)) {
+      list.push(clean);
+      const customOnly = list.filter(c => !DEFAULT_COMMITTEES.includes(c));
+      localStorage.setItem('asa_custom_committees', JSON.stringify(customOnly));
+    }
+  } catch (e) {
+    console.error('Error saving custom committee:', e);
+  }
+  populateReportCommittees(clean);
+}
+
+function populateReportCommittees(selectedVal = null) {
+  const select = $('#reportCommitteeSelect');
+  if (!select) return;
+  const committees = getReportCommittees();
+  let html = '';
+  committees.forEach(c => {
+    html += `<option value="${safe(c)}">${safe(c)}</option>`;
+  });
+  html += '<option value="__custom__">➕ كتابة اسم لجنة جديدة...</option>';
+  select.innerHTML = html;
+
+  if (selectedVal) {
+    select.value = selectedVal;
+    const cell = $('#cellCommittee');
+    if (cell) cell.innerText = selectedVal;
+  }
+}
 
 function initReportPage() {
   const selector = $('#reportEventSelector');
+  const committeeSelect = $('#reportCommitteeSelect');
   const uploadInput = $('#reportImagesUpload');
   const clearBtn = $('#btnClearReportImages');
   const resetBtn = $('#btnResetReportForm');
   const wordBtn = $('#btnExportReportWord');
   const pdfBtn = $('#btnPrintReportPdf');
+
+  // Font size buttons
+  const btnIncFont = $('#btnIncFont');
+  const btnDecFont = $('#btnDecFont');
+  const valTableFontSize = $('#valTableFontSize');
+
+  // Logo size buttons
+  const btnIncLogo = $('#btnIncLogo');
+  const btnDecLogo = $('#btnDecLogo');
+  const valLogoSize = $('#valLogoSize');
 
   if (selector) {
     selector.onchange = () => {
@@ -5056,11 +5130,40 @@ function initReportPage() {
     };
   }
 
+  if (committeeSelect) {
+    committeeSelect.onchange = () => {
+      if (committeeSelect.value === '__custom__') {
+        const customName = prompt('اكتب اسم اللجنة المراد إضافتها إلى سجل اللجان:');
+        if (customName && customName.trim()) {
+          saveCustomCommittee(customName.trim());
+          toast(`تمت إضافة لجنة «${customName.trim()}» واعتمادها`);
+        } else {
+          committeeSelect.value = $('#cellCommittee') ? $('#cellCommittee').innerText.trim() : DEFAULT_COMMITTEES[0];
+        }
+      } else {
+        const cell = $('#cellCommittee');
+        if (cell) cell.innerText = committeeSelect.value;
+      }
+    };
+  }
+
+  // When user edits cellCommittee directly on blur, remember it if new
+  const cellCommittee = $('#cellCommittee');
+  if (cellCommittee) {
+    cellCommittee.addEventListener('blur', () => {
+      const text = cellCommittee.innerText.trim();
+      if (text && !getReportCommittees().includes(text)) {
+        saveCustomCommittee(text);
+      }
+    });
+  }
+
+  // Bulk image upload to fill slots sequentially
   if (uploadInput) {
     uploadInput.onchange = (e) => {
       const files = e.target.files;
       if (files && files.length) {
-        handleReportImageUpload(files);
+        handleBulkReportImageUpload(files);
       }
       uploadInput.value = '';
     };
@@ -5068,11 +5171,51 @@ function initReportPage() {
 
   if (clearBtn) {
     clearBtn.onclick = () => {
-      if (reportPhotos.length === 0) return;
-      if (confirm('هل أنت متأكد من مسح جميع الصور المرفقة بالتقرير؟')) {
-        reportPhotos = [];
-        renderReportPhotos();
-        toast('تم مسح الصور المرفقة بالتقرير');
+      const hasAny = reportPhotoSlots.some(s => s !== null);
+      if (!hasAny) {
+        toast('لا توجد صور مرفقة في خلايا التقرير حالياً');
+        return;
+      }
+      if (confirm('هل أنت متأكد من مسح جميع الصور في خلايا التقرير الـ 4؟')) {
+        reportPhotoSlots = [null, null, null, null];
+        renderReportPhotoSlots();
+        toast('تم مسح جميع الصور من خلايا التقرير');
+      }
+    };
+  }
+
+  // Font Size Steppers
+  if (btnIncFont) {
+    btnIncFont.onclick = () => {
+      if (currentTableFontSize < 15) {
+        currentTableFontSize += 1;
+        applyTableFontSize();
+      }
+    };
+  }
+  if (btnDecFont) {
+    btnDecFont.onclick = () => {
+      if (currentTableFontSize > 8) {
+        currentTableFontSize -= 1;
+        applyTableFontSize();
+      }
+    };
+  }
+
+  // Logo Size Steppers
+  if (btnIncLogo) {
+    btnIncLogo.onclick = () => {
+      if (currentLogoSize < 85) {
+        currentLogoSize += 4;
+        applyLogoSize();
+      }
+    };
+  }
+  if (btnDecLogo) {
+    btnDecLogo.onclick = () => {
+      if (currentLogoSize > 40) {
+        currentLogoSize -= 4;
+        applyLogoSize();
       }
     };
   }
@@ -5095,7 +5238,32 @@ function initReportPage() {
   }
 
   populateReportEvents();
-  renderReportPhotos();
+  populateReportCommittees();
+  renderReportPhotoSlots();
+  applyTableFontSize();
+  applyLogoSize();
+}
+
+function applyTableFontSize() {
+  const table = $('#reportOfficialTable');
+  if (table) table.style.fontSize = currentTableFontSize + 'px';
+  const val = $('#valTableFontSize');
+  if (val) val.innerText = currentTableFontSize + 'px';
+}
+
+function applyLogoSize() {
+  const uni = $('#repUniLogo');
+  const union = $('#repUnionLogo');
+  if (uni) {
+    uni.style.width = currentLogoSize + 'px';
+    uni.style.height = currentLogoSize + 'px';
+  }
+  if (union) {
+    union.style.width = currentLogoSize + 'px';
+    union.style.height = currentLogoSize + 'px';
+  }
+  const val = $('#valLogoSize');
+  if (val) val.innerText = currentLogoSize + 'px';
 }
 
 function populateReportEvents() {
@@ -5118,20 +5286,12 @@ function loadEventIntoReport(eventId) {
   selectedReportEventId = ev.id;
 
   // 1. Committee / Organizer
+  const organizer = ev.organizer || 'اتحاد طلاب الجامعة';
   const cellCommittee = $('#cellCommittee');
-  if (cellCommittee) cellCommittee.innerText = ev.organizer || 'اتحاد طلاب الجامعة';
+  if (cellCommittee) cellCommittee.innerText = organizer;
+  populateReportCommittees(organizer);
 
-  // 2. Detailed Description
-  const cellDescription = $('#cellDescription');
-  if (cellDescription) {
-    cellDescription.innerText = `${ev.title}، المنفذ بواسطة ${ev.organizer || 'اتحاد طلاب الجامعة'} بمقر (${ev.place || 'جامعة الإسكندرية'}) لخدمة وتأهيل طلاب كليات الجامعة.`;
-  }
-
-  // 3. Place
-  const cellPlace = $('#cellPlace');
-  if (cellPlace) cellPlace.innerText = ev.place || 'جامعة الإسكندرية';
-
-  // 4. Dates
+  // 2. Dates (Start and End)
   const cellStartDate = $('#cellStartDate');
   const cellEndDate = $('#cellEndDate');
 
@@ -5154,7 +5314,11 @@ function loadEventIntoReport(eventId) {
   if (cellStartDate) cellStartDate.innerText = startStr;
   if (cellEndDate) cellEndDate.innerText = endStr;
 
-  // 5. Beneficiaries Count (Males / Females)
+  // 3. Place
+  const cellPlace = $('#cellPlace');
+  if (cellPlace) cellPlace.innerText = ev.place || 'جامعة الإسكندرية';
+
+  // 4. Beneficiaries Count (Males / Females)
   let males = 0;
   let females = 0;
   const attendees = (state.students || []).filter(s => (ev.attendeeIds || []).includes(s.id));
@@ -5181,45 +5345,101 @@ function loadEventIntoReport(eventId) {
   if (cellMales) cellMales.innerText = males.toLocaleString('ar-EG');
   if (cellFemales) cellFemales.innerText = females.toLocaleString('ar-EG');
 
-  // 6. Sub title
+  // 5. Detailed Description
+  const cellDescription = $('#cellDescription');
+  if (cellDescription) {
+    cellDescription.innerText = `${ev.title}، المنفذ بواسطة ${organizer} بمقر (${ev.place || 'جامعة الإسكندرية'}) لخدمة وتأهيل طلاب كليات الجامعة.`;
+  }
+
+  // 6. Header Titles
+  const repMainTitle = $('#repMainTitle');
+  if (repMainTitle) repMainTitle.innerText = 'تـقـــرير';
   const repSubTitle = $('#repSubTitle');
-  if (repSubTitle) repSubTitle.innerText = `إدارة اتحاد طلاب الجامعة - لجنة ${ev.organizer || 'الأنشطة'}`;
+  if (repSubTitle) repSubTitle.innerText = 'إدارة اتحاد طلاب الجامعة';
 
   toast(`تم سحب وتعبئة بيانات فاعلية «${ev.title}» بنجاح في التقرير`);
 }
 
-function handleReportImageUpload(files) {
-  const maxPhotos = 4;
-  const remainingSlots = maxPhotos - reportPhotos.length;
-  if (remainingSlots <= 0) {
-    alert('يمكن إرفاق 4 صور كحد أقصى للتقرير حتى يتسع النموذج في ورقة A4 واحدة.');
+function handleBulkReportImageUpload(files) {
+  const fileArr = Array.from(files).filter(f => f.type.startsWith('image/'));
+  if (!fileArr.length) return;
+
+  // Find empty slots
+  let emptyIndices = [];
+  for (let i = 0; i < 4; i++) {
+    if (!reportPhotoSlots[i]) emptyIndices.push(i);
+  }
+
+  if (emptyIndices.length === 0) {
+    alert('جميع خلايا الصور الـ 4 ممتلئة. يمكنك استبدال أو حذف أي صورة مباشرة من خليتها.');
     return;
   }
 
-  const filesToProcess = Array.from(files).slice(0, remainingSlots);
-  let loadedCount = 0;
+  const toLoad = Math.min(fileArr.length, emptyIndices.length);
+  let loaded = 0;
 
-  filesToProcess.forEach(file => {
-    if (!file.type.startsWith('image/')) return;
+  for (let k = 0; k < toLoad; k++) {
+    const slotIdx = emptyIndices[k];
+    const file = fileArr[k];
     const reader = new FileReader();
     reader.onload = (e) => {
-      const rawDataUrl = e.target.result;
-      compressReportImage(rawDataUrl, 900, 650, (compressedDataUrl) => {
-        reportPhotos.push({
+      compressReportImage(e.target.result, 900, 650, (compressedDataUrl) => {
+        reportPhotoSlots[slotIdx] = {
           id: Date.now() + '_' + Math.random().toString(36).substr(2, 5),
           dataUrl: compressedDataUrl,
-          caption: `فاعلية النشاط - صورة ${reportPhotos.length + 1}`
-        });
-        loadedCount++;
-        if (loadedCount === filesToProcess.length) {
-          renderReportPhotos();
-          toast(`تم إرفاق ${loadedCount} صورة بنجاح في التقرير`);
+          caption: `فاعلية النشاط - صورة ${slotIdx + 1}`
+        };
+        loaded++;
+        if (loaded === toLoad) {
+          renderReportPhotoSlots();
+          toast(`تم ملء ${loaded} صورة بنجاح في جدول التقرير`);
         }
       });
     };
     reader.readAsDataURL(file);
-  });
+  }
 }
+
+function triggerPhotoSlotUpload(slotIndex) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file && file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        compressReportImage(ev.target.result, 900, 650, (compressedDataUrl) => {
+          reportPhotoSlots[slotIndex] = {
+            id: Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+            dataUrl: compressedDataUrl,
+            caption: `فاعلية النشاط - صورة ${slotIndex + 1}`
+          };
+          renderReportPhotoSlots();
+          toast(`تم تثبيت الصورة في الخلية (${slotIndex + 1}) بنجاح`);
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+  input.click();
+}
+
+function deletePhotoSlot(slotIndex) {
+  reportPhotoSlots[slotIndex] = null;
+  renderReportPhotoSlots();
+  toast(`تم إفراغ الخلية (${slotIndex + 1})`);
+}
+
+function updateSlotCaption(slotIndex, newCaption) {
+  if (reportPhotoSlots[slotIndex]) {
+    reportPhotoSlots[slotIndex].caption = newCaption.trim();
+  }
+}
+
+window.triggerPhotoSlotUpload = triggerPhotoSlotUpload;
+window.deletePhotoSlot = deletePhotoSlot;
+window.updateSlotCaption = updateSlotCaption;
 
 function compressReportImage(srcDataUrl, maxW, maxH, callback) {
   const img = new Image();
@@ -5242,60 +5462,57 @@ function compressReportImage(srcDataUrl, maxW, maxH, callback) {
   img.src = srcDataUrl;
 }
 
-function renderReportPhotos() {
-  const grid = $('#reportPhotosGrid');
-  if (!grid) return;
+function renderReportPhotoSlots() {
+  for (let i = 0; i < 4; i++) {
+    const cell = $(`#photoSlot${i}`);
+    if (!cell) continue;
 
-  if (reportPhotos.length === 0) {
-    grid.className = 'rep-photos-grid';
-    grid.innerHTML = `
-      <div class="rep-photo-empty-box">
-        <i data-lucide="image"></i>
-        <strong>لا توجد صور مرفقة حالياً</strong>
-        <span>اضغط على زر «اختر صوراً من جهازك» بالأعلى لإرفاق حتى 4 صور من الفاعلية</span>
-      </div>
-    `;
-    iconRefresh();
-    return;
+    const p = reportPhotoSlots[i];
+    if (!p) {
+      cell.innerHTML = `
+        <div class="slot-placeholder" onclick="triggerPhotoSlotUpload(${i})">
+          <i data-lucide="image-plus"></i>
+          <span>إضافة صورة (خلية ${i + 1})</span>
+          <small>اضغط للاختيار من جهازك</small>
+        </div>
+      `;
+    } else {
+      cell.innerHTML = `
+        <div class="slot-content">
+          <div class="slot-controls no-print">
+            <button type="button" class="slot-btn replace" title="استبدال الصورة" onclick="triggerPhotoSlotUpload(${i})">
+              <i data-lucide="refresh-cw"></i>
+            </button>
+            <button type="button" class="slot-btn delete" title="حذف الصورة" onclick="deletePhotoSlot(${i})">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+          <div class="slot-img-container">
+            <img src="${p.dataUrl}" alt="توثيق النشاط ${i + 1}" class="slot-image">
+          </div>
+          <div class="slot-caption" contenteditable="true" spellcheck="false" onblur="updateSlotCaption(${i}, this.innerText)">
+            ${safe(p.caption)}
+          </div>
+        </div>
+      `;
+    }
   }
-
-  grid.className = 'rep-photos-grid' + (reportPhotos.length === 1 ? ' single' : '');
-  grid.innerHTML = reportPhotos.map((p, idx) => `
-    <div class="rep-photo-card" data-photo-id="${p.id}">
-      <button type="button" class="rep-photo-del" title="حذف الصورة" onclick="deleteReportPhoto('${p.id}')">
-        <i data-lucide="x"></i>
-      </button>
-      <img src="${p.dataUrl}" alt="صورة الفاعلية ${idx + 1}" class="rep-photo-img">
-      <div class="rep-photo-caption" contenteditable="true" onblur="updateReportPhotoCaption('${p.id}', this.innerText)">
-        ${safe(p.caption)}
-      </div>
-    </div>
-  `).join('');
-
   iconRefresh();
 }
-
-window.deleteReportPhoto = function(photoId) {
-  reportPhotos = reportPhotos.filter(p => p.id !== photoId);
-  renderReportPhotos();
-  toast('تمت إزالة الصورة من التقرير');
-};
-
-window.updateReportPhotoCaption = function(photoId, newCaption) {
-  const p = reportPhotos.find(x => x.id === photoId);
-  if (p) p.caption = newCaption.trim();
-};
 
 function resetReportData() {
   selectedReportEventId = null;
   const selector = $('#reportEventSelector');
   if (selector) selector.value = '';
 
-  const cellCommittee = $('#cellCommittee');
-  if (cellCommittee) cellCommittee.innerText = 'اتحاد طلاب الجامعة';
+  const cellStartDate = $('#cellStartDate');
+  if (cellStartDate) cellStartDate.innerText = '--';
 
-  const cellDescription = $('#cellDescription');
-  if (cellDescription) cellDescription.innerText = 'اكتب هنا الوصف التفصيلي وأهداف ومحاور الفاعلية المنفذة...';
+  const cellEndDate = $('#cellEndDate');
+  if (cellEndDate) cellEndDate.innerText = '--';
+
+  const cellPlace = $('#cellPlace');
+  if (cellPlace) cellPlace.innerText = 'مركز المؤتمرات - سموحة';
 
   const cellMales = $('#cellMales');
   if (cellMales) cellMales.innerText = '0';
@@ -5303,14 +5520,17 @@ function resetReportData() {
   const cellFemales = $('#cellFemales');
   if (cellFemales) cellFemales.innerText = '0';
 
-  const cellPlace = $('#cellPlace');
-  if (cellPlace) cellPlace.innerText = 'مركز المؤتمرات - سموحة';
+  const cellDescription = $('#cellDescription');
+  if (cellDescription) cellDescription.innerText = 'اكتب هنا الوصف التفصيلي وأهداف ومحاور الفاعلية المنفذة...';
 
-  const cellStartDate = $('#cellStartDate');
-  if (cellStartDate) cellStartDate.innerText = '--';
+  const cellCommittee = $('#cellCommittee');
+  if (cellCommittee) cellCommittee.innerText = 'اتحاد طلاب الجامعة';
 
-  const cellEndDate = $('#cellEndDate');
-  if (cellEndDate) cellEndDate.innerText = '--';
+  const committeeSelect = $('#reportCommitteeSelect');
+  if (committeeSelect) committeeSelect.value = 'اتحاد طلاب الجامعة';
+
+  const repMainTitle = $('#repMainTitle');
+  if (repMainTitle) repMainTitle.innerText = 'تـقـــرير';
 
   const repSubTitle = $('#repSubTitle');
   if (repSubTitle) repSubTitle.innerText = 'إدارة اتحاد طلاب الجامعة';
@@ -5319,73 +5539,61 @@ function resetReportData() {
   if (repSigRole) repSigRole.innerText = 'مشرف عام الاتحاد';
 
   const repSigName = $('#repSigName');
-  if (repSigName) repSigName.innerText = 'أ / محمد فوزي';
+  if (repSigName) repSigName.innerText = 'أ \\ محمد فوزى';
 
-  reportPhotos = [];
-  renderReportPhotos();
+  reportPhotoSlots = [null, null, null, null];
+  renderReportPhotoSlots();
+
+  currentTableFontSize = 11;
+  currentLogoSize = 58;
+  applyTableFontSize();
+  applyLogoSize();
 }
 
 function exportReportToWord() {
-  toast('جاري إنشاء وتجهيز ملف Word الرسمي للتقرير...');
+  toast('جاري إنشاء وتجهيز ملف Word الرسمي للتقرير (صفحة واحدة A4)...');
 
   const reportData = {
+    mainTitle: ($('#repMainTitle') ? $('#repMainTitle').innerText.trim() : 'تـقـــرير'),
     subTitle: ($('#repSubTitle') ? $('#repSubTitle').innerText.trim() : 'إدارة اتحاد طلاب الجامعة'),
-    committee: ($('#cellCommittee') ? $('#cellCommittee').innerText.trim() : 'اتحاد طلاب الجامعة'),
-    description: ($('#cellDescription') ? $('#cellDescription').innerText.trim() : ''),
-    males: ($('#cellMales') ? $('#cellMales').innerText.trim() : '0'),
-    females: ($('#cellFemales') ? $('#cellFemales').innerText.trim() : '0'),
-    place: ($('#cellPlace') ? $('#cellPlace').innerText.trim() : 'مركز المؤتمرات'),
     startDate: ($('#cellStartDate') ? $('#cellStartDate').innerText.trim() : '--'),
     endDate: ($('#cellEndDate') ? $('#cellEndDate').innerText.trim() : '--'),
+    place: ($('#cellPlace') ? $('#cellPlace').innerText.trim() : 'مركز المؤتمرات'),
+    males: ($('#cellMales') ? $('#cellMales').innerText.trim() : '0'),
+    females: ($('#cellFemales') ? $('#cellFemales').innerText.trim() : '0'),
+    description: ($('#cellDescription') ? $('#cellDescription').innerText.trim() : ''),
+    committee: ($('#cellCommittee') ? $('#cellCommittee').innerText.trim() : 'اتحاد طلاب الجامعة'),
     sigRole: ($('#repSigRole') ? $('#repSigRole').innerText.trim() : 'مشرف عام الاتحاد'),
-    sigName: ($('#repSigName') ? $('#repSigName').innerText.trim() : 'أ / محمد فوزي'),
-    photos: reportPhotos
+    sigName: ($('#repSigName') ? $('#repSigName').innerText.trim() : 'أ \\ محمد فوزى'),
+    slots: reportPhotoSlots,
+    logoSize: currentLogoSize,
+    fontSize: currentTableFontSize
   };
 
   const wordHtml = buildEventReportWordDocHTML(reportData);
   const cleanTitle = (`تقرير فاعلية - ${reportData.committee} - ${reportData.startDate}`).replace(/[\\/:*?"<>|]/g, '-');
   downloadBlob(new Blob(['\ufeff', wordHtml], { type: 'application/msword;charset=utf-8' }), `${cleanTitle}.doc`);
-  toast('تم تحميل ملف Word بنجاح مع كافة الجداول والصور والتوقيعات');
+  toast('تم تحميل ملف Word المعتمد بنجاح (صفحة واحدة طبق الأصل)');
 }
 
 function buildEventReportWordDocHTML(d) {
   const uniLogo = (typeof window !== 'undefined' && window.APP_ASSETS && window.APP_ASSETS.uniLogo) || 'assets/alexandria-university.png';
   const unionLogo = (typeof window !== 'undefined' && window.APP_ASSETS && window.APP_ASSETS.unionLogo) || 'assets/student-union.png';
 
-  let photosHtml = '';
-  if (d.photos && d.photos.length > 0) {
-    let rows = [];
-    for (let i = 0; i < d.photos.length; i += 2) {
-      const p1 = d.photos[i];
-      const p2 = d.photos[i + 1];
+  const logoPx = d.logoSize || 54;
 
-      let rowHtml = '<tr>';
-      rowHtml += `
-        <td style="width:50%;text-align:center;vertical-align:top;padding:4pt;">
-          <img src="${p1.dataUrl}" style="width:100%;max-width:230pt;height:auto;border:1pt solid #cbd5e1;border-radius:4pt;display:block;margin:0 auto;">
-          <div style="font-size:8.5pt;color:#475569;margin-top:2pt;">${safe(p1.caption || '')}</div>
-        </td>
+  function renderWordSlot(slot, slotIndex) {
+    if (!slot || !slot.dataUrl) {
+      return `
+        <div style="font-size:9pt;color:#94a3b8;font-weight:bold;text-align:center;padding:35pt 10pt;border:1pt dashed #cbd5e1;background:#fcfcfc;">
+          [ خلية صورة ${slotIndex + 1} غير مستخدمة ]
+        </div>
       `;
-      if (p2) {
-        rowHtml += `
-          <td style="width:50%;text-align:center;vertical-align:top;padding:4pt;">
-            <img src="${p2.dataUrl}" style="width:100%;max-width:230pt;height:auto;border:1pt solid #cbd5e1;border-radius:4pt;display:block;margin:0 auto;">
-            <div style="font-size:8.5pt;color:#475569;margin-top:2pt;">${safe(p2.caption || '')}</div>
-          </td>
-        `;
-      } else {
-        rowHtml += '<td style="width:50%;"></td>';
-      }
-      rowHtml += '</tr>';
-      rows.push(rowHtml);
     }
-
-    photosHtml = `
-      <div style="margin-top:12pt;margin-bottom:8pt;">
-        <div style="font-size:10.5pt;font-weight:bold;color:#073b67;margin-bottom:6pt;border-right:3pt solid #073b67;padding-right:6pt;">جانب من التوثيق الفوتوغرافي لفاعليات النشاط:</div>
-        <table border="0" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0 auto;">
-          ${rows.join('')}
-        </table>
+    return `
+      <div style="text-align:center;vertical-align:middle;">
+        <img src="${slot.dataUrl}" style="max-width:245pt;max-height:165pt;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;border:0.5pt solid #cbd5e1;border-radius:3pt;">
+        <div style="font-size:8.5pt;color:#475569;margin-top:3pt;text-align:center;line-height:1.2;">${safe(slot.caption || '')}</div>
       </div>
     `;
   }
@@ -5409,12 +5617,16 @@ function buildEventReportWordDocHTML(d) {
   <style>
     @page Section1 {
       size: 595.3pt 841.9pt; /* A4 Portrait */
-      margin: 28pt 32pt 28pt 32pt;
-      mso-header-margin: 14pt;
-      mso-footer-margin: 14pt;
+      margin: 14pt 18pt 14pt 18pt;
+      mso-header-margin: 0pt;
+      mso-footer-margin: 0pt;
       mso-page-orientation: portrait;
     }
-    div.Section1 { page: Section1; }
+    div.Section1 {
+      page: Section1;
+      max-height: 805pt;
+      overflow: hidden;
+    }
     body {
       font-family: 'Arial', 'Traditional Arabic', 'Segoe UI', Tahoma, sans-serif;
       direction: rtl;
@@ -5429,84 +5641,79 @@ function buildEventReportWordDocHTML(d) {
 </head>
 <body>
 <div class="Section1">
-  <!-- Header -->
-  <table border="0" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border-bottom:2pt solid #073b67;padding-bottom:8pt;margin-bottom:12pt;">
+  <!-- Header: Clean logos only (no text under logos) with center title -->
+  <table border="0" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border-bottom:2pt solid #073b67;padding-bottom:5pt;margin-bottom:6pt;">
     <tr>
-      <td style="width:33%;text-align:right;vertical-align:middle;">
-        <table border="0" cellpadding="0" cellspacing="0" style="border:0;">
-          <tr>
-            <td style="vertical-align:middle;padding-left:8pt;">
-              <img src="${uniLogo}" width="54" height="54" style="width:54px;height:54px;display:block;">
-            </td>
-            <td style="vertical-align:middle;line-height:1.25;">
-              <strong style="font-size:11.5pt;color:#073b67;display:block;">جامعة الإسكندرية</strong>
-              <span style="font-size:9pt;color:#4b5563;display:block;">الإدارة العامة لرعاية الشباب</span>
-              <span style="font-size:9pt;color:#4b5563;display:block;">إدارة اتحاد طلاب الجامعة</span>
-            </td>
-          </tr>
-        </table>
+      <td style="width:25%;text-align:right;vertical-align:middle;">
+        <img src="${unionLogo}" width="${logoPx}" height="${logoPx}" style="width:${logoPx}px;height:${logoPx}px;display:block;">
       </td>
-      <td style="width:34%;text-align:center;vertical-align:middle;">
-        <div style="font-size:22pt;font-weight:bold;color:#073b67;letter-spacing:1.5pt;line-height:1.1;">تـقـــرير</div>
-        <div style="font-size:10.5pt;font-weight:bold;color:#1e3a5f;margin-top:2pt;">${safe(d.subTitle)}</div>
+      <td style="width:50%;text-align:center;vertical-align:middle;">
+        <div style="font-size:20pt;font-weight:bold;color:#073b67;letter-spacing:1.5pt;line-height:1.1;">${safe(d.mainTitle || 'تـقـــرير')}</div>
+        <div style="font-size:11pt;font-weight:bold;color:#1e3a5f;margin-top:2pt;">${safe(d.subTitle || 'إدارة اتحاد طلاب الجامعة')}</div>
       </td>
-      <td style="width:33%;text-align:left;vertical-align:middle;" dir="ltr">
-        <table border="0" cellpadding="0" cellspacing="0" style="border:0;float:right;" dir="rtl">
-          <tr>
-            <td style="vertical-align:middle;line-height:1.25;text-align:left;padding-left:8pt;">
-              <strong style="font-size:11.5pt;color:#073b67;display:block;">اتحاد الطلاب</strong>
-              <span style="font-size:9pt;color:#4b5563;display:block;">جامعة الإسكندرية</span>
-              <span style="font-size:8.5pt;color:#4b5563;display:block;">العام الجامعي 2026 / 2027</span>
-            </td>
-            <td style="vertical-align:middle;">
-              <img src="${unionLogo}" width="54" height="54" style="width:54px;height:54px;display:block;">
-            </td>
-          </tr>
-        </table>
+      <td style="width:25%;text-align:left;vertical-align:middle;" dir="ltr">
+        <img src="${uniLogo}" width="${logoPx}" height="${logoPx}" style="width:${logoPx}px;height:${logoPx}px;display:block;float:left;">
       </td>
     </tr>
   </table>
 
-  <!-- Official Table -->
-  <table border="1" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border:1.5pt solid #073b67;margin-top:8pt;margin-bottom:12pt;text-align:center;direction:rtl;">
+  <!-- Official Table: Exact RTL Order (Date -> Place -> Beneficiaries -> Desc -> Committee) -->
+  <table border="1" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border:1.5pt solid #073b67;margin-top:4pt;margin-bottom:6pt;text-align:center;direction:rtl;table-layout:fixed;">
     <thead>
       <tr style="background:#073b67;color:#ffffff;">
-        <th rowspan="2" style="width:16%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:6pt 4pt;font-size:10pt;font-weight:bold;text-align:center;vertical-align:middle;">اللجنة</th>
-        <th rowspan="2" style="width:33%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:6pt 4pt;font-size:10pt;font-weight:bold;text-align:center;vertical-align:middle;">وصف تفصيلي للنشاط</th>
-        <th colspan="2" style="width:16%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:6pt 4pt;font-size:10pt;font-weight:bold;text-align:center;vertical-align:middle;">عدد المستفيدين</th>
-        <th rowspan="2" style="width:17%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:6pt 4pt;font-size:10pt;font-weight:bold;text-align:center;vertical-align:middle;">مكان التنفيذ</th>
-        <th colspan="2" style="width:18%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:6pt 4pt;font-size:10pt;font-weight:bold;text-align:center;vertical-align:middle;">تاريخ التنفيذ</th>
+        <th colspan="2" style="width:18%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">تاريخ التنفيذ</th>
+        <th rowspan="2" style="width:16%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">مكان التنفيذ</th>
+        <th colspan="2" style="width:14%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">عدد المستفيدين</th>
+        <th rowspan="2" style="width:36%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 4pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">وصف تفصيلي للنشاط</th>
+        <th rowspan="2" style="width:16%;background:#073b67;color:#ffffff;border:1pt solid #1e3a5f;padding:5pt 2pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">اللجنة</th>
       </tr>
       <tr style="background:#0b5aa5;color:#ffffff;">
-        <th style="width:8%;background:#0b5aa5;color:#ffffff;border:1pt solid #1e3a5f;padding:4pt 3pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">طلبة</th>
-        <th style="width:8%;background:#0b5aa5;color:#ffffff;border:1pt solid #1e3a5f;padding:4pt 3pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">طالبات</th>
-        <th style="width:9%;background:#0b5aa5;color:#ffffff;border:1pt solid #1e3a5f;padding:4pt 3pt;font-size:9pt;font-weight:bold;text-align:center;vertical-align:middle;">بدء النشاط</th>
-        <th style="width:9%;background:#0b5aa5;color:#ffffff;border:1pt solid #1e3a5f;padding:4pt 3pt;font-size:9pt;font-weight:bold;text-align:center;vertical-align:middle;">انتهاء النشاط</th>
+        <th style="width:9%;background:#0b5aa5;color:#ffffff;border:1pt solid #1e3a5f;padding:4pt 2pt;font-size:9pt;font-weight:bold;text-align:center;vertical-align:middle;">بدء النشاط</th>
+        <th style="width:9%;background:#0b5aa5;color:#ffffff;border:1pt solid #1e3a5f;padding:4pt 2pt;font-size:9pt;font-weight:bold;text-align:center;vertical-align:middle;">انتهاء النشاط</th>
+        <th style="width:7%;background:#0b5aa5;color:#ffffff;border:1pt solid #1e3a5f;padding:4pt 2pt;font-size:9pt;font-weight:bold;text-align:center;vertical-align:middle;">طلبة</th>
+        <th style="width:7%;background:#0b5aa5;color:#ffffff;border:1pt solid #1e3a5f;padding:4pt 2pt;font-size:9pt;font-weight:bold;text-align:center;vertical-align:middle;">طالبات</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <td style="border:1pt solid #94a3b8;padding:8pt 5pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">${safe(d.committee)}</td>
-        <td style="border:1pt solid #94a3b8;padding:8pt 6pt;font-size:9pt;text-align:right;vertical-align:middle;line-height:1.35;">${safe(d.description)}</td>
-        <td style="border:1pt solid #94a3b8;padding:8pt 4pt;font-size:10.5pt;font-weight:bold;text-align:center;vertical-align:middle;">${safe(d.males)}</td>
-        <td style="border:1pt solid #94a3b8;padding:8pt 4pt;font-size:10.5pt;font-weight:bold;text-align:center;vertical-align:middle;">${safe(d.females)}</td>
-        <td style="border:1pt solid #94a3b8;padding:8pt 5pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">${safe(d.place)}</td>
-        <td style="border:1pt solid #94a3b8;padding:8pt 4pt;font-size:9pt;text-align:center;vertical-align:middle;">${safe(d.startDate)}</td>
-        <td style="border:1pt solid #94a3b8;padding:8pt 4pt;font-size:9pt;text-align:center;vertical-align:middle;">${safe(d.endDate)}</td>
+        <td style="border:1pt solid #94a3b8;padding:6pt 2pt;font-size:9pt;text-align:center;vertical-align:middle;">${safe(d.startDate)}</td>
+        <td style="border:1pt solid #94a3b8;padding:6pt 2pt;font-size:9pt;text-align:center;vertical-align:middle;">${safe(d.endDate)}</td>
+        <td style="border:1pt solid #94a3b8;padding:6pt 3pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">${safe(d.place)}</td>
+        <td style="border:1pt solid #94a3b8;padding:6pt 2pt;font-size:10pt;font-weight:bold;text-align:center;vertical-align:middle;">${safe(d.males)}</td>
+        <td style="border:1pt solid #94a3b8;padding:6pt 2pt;font-size:10pt;font-weight:bold;text-align:center;vertical-align:middle;">${safe(d.females)}</td>
+        <td style="border:1pt solid #94a3b8;padding:6pt 6pt;font-size:8.5pt;text-align:right;vertical-align:middle;line-height:1.35;">${safe(d.description)}</td>
+        <td style="border:1pt solid #94a3b8;padding:6pt 3pt;font-size:9.5pt;font-weight:bold;text-align:center;vertical-align:middle;">${safe(d.committee)}</td>
       </tr>
     </tbody>
   </table>
 
-  <!-- Photos Gallery -->
-  ${photosHtml}
+  <!-- 4-Cell Photo Grid Table (2x2) taking the remaining page area -->
+  <table border="1" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border:1.5pt solid #94a3b8;table-layout:fixed;margin-top:4pt;margin-bottom:4pt;">
+    <tr>
+      <td style="width:50%;height:180pt;vertical-align:middle;text-align:center;padding:3pt;border:1pt solid #cbd5e1;background:#ffffff;">
+        ${renderWordSlot(d.slots[0], 0)}
+      </td>
+      <td style="width:50%;height:180pt;vertical-align:middle;text-align:center;padding:3pt;border:1pt solid #cbd5e1;background:#ffffff;">
+        ${renderWordSlot(d.slots[1], 1)}
+      </td>
+    </tr>
+    <tr>
+      <td style="width:50%;height:180pt;vertical-align:middle;text-align:center;padding:3pt;border:1pt solid #cbd5e1;background:#ffffff;">
+        ${renderWordSlot(d.slots[2], 2)}
+      </td>
+      <td style="width:50%;height:180pt;vertical-align:middle;text-align:center;padding:3pt;border:1pt solid #cbd5e1;background:#ffffff;">
+        ${renderWordSlot(d.slots[3], 3)}
+      </td>
+    </tr>
+  </table>
 
   <!-- Signatures -->
-  <table border="0" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin-top:18pt;page-break-inside:avoid;">
+  <table border="0" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin-top:6pt;page-break-inside:avoid;">
     <tr>
-      <td style="width:35%;text-align:center;vertical-align:top;padding:6pt;">
-        <strong style="color:#073b67;font-size:11.5pt;display:block;margin-bottom:4pt;">${safe(d.sigRole)}</strong>
-        <div style="height:42pt;"></div>
-        <strong style="color:#111827;font-size:11.5pt;display:block;">${safe(d.sigName)}</strong>
+      <td style="width:35%;text-align:center;vertical-align:top;padding:2pt;">
+        <strong style="color:#073b67;font-size:11pt;display:block;margin-bottom:2pt;">${safe(d.sigRole)}</strong>
+        <div style="height:32pt;"></div>
+        <strong style="color:#111827;font-size:11pt;display:block;">${safe(d.sigName)}</strong>
       </td>
       <td style="width:65%;"></td>
     </tr>
@@ -5518,7 +5725,7 @@ function buildEventReportWordDocHTML(d) {
 }
 
 function printReportPdf() {
-  toast('جاري فتح نافذة الطباعة / حفظ بتنسيق PDF...');
+  toast('جاري فتح نافذة الطباعة / حفظ بتنسيق PDF (صفحة واحدة A4)...');
   setTimeout(() => {
     window.print();
   }, 250);
