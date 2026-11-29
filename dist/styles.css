@@ -3024,9 +3024,12 @@ tbody tr:hover { background: #f8fbfe; }
 .rep-header-logo {
   width: 58px;
   height: 58px;
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
   flex-shrink: 0;
   transition: width 0.15s ease, height 0.15s ease;
+  image-rendering: -webkit-optimize-contrast;
 }
 
 .rep-header-center {
@@ -3276,14 +3279,15 @@ tbody tr:hover { background: #f8fbfe; }
 }
 
 .slot-image {
-  max-width: 100%;
-  max-height: 100%;
+  max-width: 120px;
+  max-height: 120px;
   width: auto;
   height: auto;
   object-fit: contain;
   display: block;
   margin: auto;
   border-radius: 3px;
+  transition: max-width 0.15s ease, max-height 0.15s ease;
 }
 
 .slot-caption {

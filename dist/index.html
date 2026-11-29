@@ -246,6 +246,12 @@
                     <button type="button" class="btn-size-step btn-align" id="btnAlignLeft" title="محاذاة لليسار">&#x2192;</button>
                   </div>
                   <!-- لون خلفية عناوين الجدول -->
+                                    <!-- حجم صور التقرير (4 سم = ~113pt / 125px) -->
+                  <div class="size-control-box" title="التحكم في مقاس الصور (تظهر كاملة دون أي قص)">
+                    <span class="size-lbl">الصور:</span>
+                    <input type="range" id="repPhotoSizeSlider" min="70" max="175" step="5" value="120" style="width:75px;vertical-align:middle;cursor:pointer" title="تغيير مقاس صور التقرير">
+                    <span class="size-val" id="valRepPhotoSize">120px</span>
+                  </div>
                   <div class="size-control-box" title="لون خلفية رأس الجدول">
                     <span class="size-lbl">لون العنوان:</span>
                     <input type="color" id="repTableHeaderColor" value="#073b67" title="لون خلفية عناوين الجدول" style="width:28px;height:24px;padding:1px;border:1px solid #cbd5e1;border-radius:4px;cursor:pointer;background:none">

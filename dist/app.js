@@ -2984,6 +2984,13 @@ function openWordExportModal(sourceType = 'event', sourceData = null) {
             <button type="button" class="btn-add-sig" id="wordAddSigBtn"><i data-lucide="plus"></i> إضافة موقع جديد</button>
           </h4>
           <p style="font-size:11px;color:var(--muted);margin:0 0 10px">يتم ترك مسافة بيضاء نظيفة ومريحة للإمضاء اليدوي بالقلم بين المنصب والاسم (بدون نقط «....» نهائياً):</p>
+          <div class="slider-control-group" style="margin-bottom:12px;background:#f8fafc;padding:8px 12px;border:1px solid #e2e8f0;border-radius:8px">
+            <div class="slider-label-row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <span style="font-size:12px;font-weight:700;color:var(--navy)"><i data-lucide="move-vertical"></i> مساحة الإمضاء اليدوي بين المنصب والاسم:</span>
+              <span class="slider-val-badge" id="wordSigSpaceHeightBadge">${currentCfg.sigSpaceHeight || 65}px</span>
+            </div>
+            <input type="range" class="range-slider" id="wordSigSpaceHeightSlider" min="25" max="150" step="5" value="${currentCfg.sigSpaceHeight || 65}" style="width:100%;cursor:pointer">
+          </div>
           <div class="signatures-editor" id="wordSigsEditor"></div>
         </div>
       </div>
@@ -3192,7 +3199,19 @@ function openWordExportModal(sourceType = 'event', sourceData = null) {
   }
 
   // Update Live Preview Paper (Exact 1:1 Mirror)
-  function updatePreview() {
+  
+    // Bind Signature Space Slider
+    const sigSpaceSlider = $('#wordSigSpaceHeightSlider');
+    const sigSpaceBadge = $('#wordSigSpaceHeightBadge');
+    if (sigSpaceSlider) {
+      sigSpaceSlider.oninput = (e) => {
+        currentCfg.sigSpaceHeight = parseInt(e.target.value, 10) || 65;
+        if (sigSpaceBadge) sigSpaceBadge.textContent = currentCfg.sigSpaceHeight + 'px';
+        updatePreview();
+      };
+    }
+
+    function updatePreview() {
     const paper = $('#wordLivePreviewPaper');
     const indicator = $('#previewPageIndicator');
     if (!paper) return;
@@ -3251,7 +3270,7 @@ function openWordExportModal(sourceType = 'event', sourceData = null) {
           ${currentCfg.signatures.map(s => `
             <td style="width:${sigColWidth}">
               <strong style="color:${currentCfg.themeColor || '#073b67'};font-size:11px;display:block">${safe(s.role)}</strong>
-              <div class="preview-sig-space"></div>
+              <div class="preview-sig-space" style="height:${(currentCfg.sigSpaceHeight ? Math.round(currentCfg.sigSpaceHeight * 0.65) : 40)}px"></div>
               <span style="font-weight:bold;font-size:10.5px;color:#111;display:block">${safe(s.name)}</span>
             </td>
           `).join('')}
@@ -5042,6 +5061,7 @@ let reportPhotoSlots = [null, null, null, null]; // Exactly 4 slots: [{ id, data
 let selectedReportEventId = null;
 let currentTableFontSize = 11; // px
 let currentLogoSize = 58; // px
+let currentRepPhotoSize = 120; // px (~4cm max)
 let currentSubFontSize = 11; // px - font for the two header text lines
 let currentHeaderTextAlign = 'right'; // alignment for rep-header-line divs
 let currentTableHeaderColor = '#073b67'; // header bg color
@@ -5293,10 +5313,20 @@ function initReportPage() {
   populateReportEvents();
   populateReportCommittees();
   renderReportPhotoSlots();
+  // Photo Size Slider (حجم صور التقرير لضمان صفحة واحدة وظهور كامل دون قص)
+  const repPhotoSlider = $('#repPhotoSizeSlider');
+  if (repPhotoSlider) {
+    repPhotoSlider.oninput = () => {
+      currentRepPhotoSize = parseInt(repPhotoSlider.value, 10) || 120;
+      applyRepPhotoSize();
+    };
+  }
+
   applyTableFontSize();
   applyLogoSize();
   applySubFontSize();
   applyTableHeaderColor();
+  applyRepPhotoSize();
 }
 
 function applyTableFontSize() {
@@ -5304,6 +5334,19 @@ function applyTableFontSize() {
   if (table) table.style.fontSize = currentTableFontSize + 'px';
   const val = $('#valTableFontSize');
   if (val) val.innerText = currentTableFontSize + 'px';
+}
+
+function applyRepPhotoSize() {
+  $$('.slot-image').forEach(img => {
+    img.style.maxWidth = currentRepPhotoSize + 'px';
+    img.style.maxHeight = currentRepPhotoSize + 'px';
+  });
+  const val = $('#valRepPhotoSize');
+  if (val) val.innerText = currentRepPhotoSize + 'px';
+  const slider = $('#repPhotoSizeSlider');
+  if (slider && parseInt(slider.value, 10) !== currentRepPhotoSize) {
+    slider.value = currentRepPhotoSize;
+  }
 }
 
 function applyLogoSize() {
@@ -5567,6 +5610,7 @@ function renderReportPhotoSlots() {
     }
   }
   iconRefresh();
+  applyRepPhotoSize();
 }
 
 function resetReportData() {
@@ -5615,6 +5659,7 @@ function resetReportData() {
 
   currentTableFontSize = 11;
   currentLogoSize = 58;
+  currentRepPhotoSize = 120;
   currentSubFontSize = 11;
   currentHeaderTextAlign = 'right';
   currentTableHeaderColor = '#073b67';
@@ -5622,6 +5667,7 @@ function resetReportData() {
   applyLogoSize();
   applySubFontSize();
   applyTableHeaderColor();
+  applyRepPhotoSize();
   // Reset header lines text
   const repLine1 = $('#repLine1'); if (repLine1) { repLine1.innerText = 'الإدارة العامة لرعاية الشباب'; repLine1.style.textAlign = 'right'; }
   const repLine2 = $('#repLine2'); if (repLine2) { repLine2.innerText = 'اتحاد طلاب الجامعة'; repLine2.style.textAlign = 'right'; }
@@ -5645,6 +5691,7 @@ function exportReportToWord() {
     sigName: ($('#repSigName') ? $('#repSigName').innerText.trim() : 'أ \\ محمد فوزى'),
     slots: reportPhotoSlots,
     logoSize: currentLogoSize,
+    photoSize: currentRepPhotoSize,
     fontSize: currentTableFontSize,
     line1: ($('#repLine1') || {}).innerText || 'الإدارة العامة لرعاية الشباب',
     line2: ($('#repLine2') || {}).innerText || 'اتحاد طلاب الجامعة',
@@ -5675,7 +5722,7 @@ function buildEventReportWordDocHTML(d) {
     }
     return `
       <div style="text-align:center;vertical-align:middle;">
-        <img src="${slot.dataUrl}" style="max-width:245pt;max-height:165pt;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;border:0.5pt solid #cbd5e1;border-radius:3pt;">
+        <img src="${slot.dataUrl}" style="max-width:115pt;max-height:115pt;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;border:0.5pt solid #cbd5e1;border-radius:3pt;">
         <div style="font-size:8.5pt;color:#475569;margin-top:3pt;text-align:center;line-height:1.2;">${safe(slot.caption || '')}</div>
       </div>
     `;
@@ -5724,18 +5771,28 @@ function buildEventReportWordDocHTML(d) {
 </head>
 <body>
 <div class="Section1">
-  <!-- Header: Clean logos only (no text under logos) with center title -->
+  <!-- Header: Exact University Logo + 2 Editable Lines on RIGHT, Union Logo on LEFT -->
   <table border="0" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border-bottom:2pt solid #073b67;padding-bottom:5pt;margin-bottom:6pt;">
     <tr>
-      <td style="width:25%;text-align:right;vertical-align:middle;">
-        <img src="${unionLogo}" width="${logoPx}" height="${logoPx}" style="width:${logoPx}px;height:${logoPx}px;display:block;">
+      <td style="width:38%;text-align:right;vertical-align:top;">
+        <table border="0" cellpadding="0" cellspacing="0" style="direction:rtl;">
+          <tr>
+            <td style="vertical-align:top;padding-left:6pt;">
+              <img src="${uniLogo}" width="${logoPx}" height="${logoPx}" style="width:${logoPx}px;height:${logoPx}px;display:block;">
+            </td>
+            <td style="vertical-align:top;text-align:${d.headerTextAlign || 'right'};">
+              <div style="font-size:${d.subFontSize || 11}px;font-weight:bold;color:#073b67;line-height:1.35;margin-bottom:2pt;">${safe(d.line1 || 'الإدارة العامة لرعاية الشباب')}</div>
+              <div style="font-size:${d.subFontSize || 11}px;font-weight:bold;color:#073b67;line-height:1.35;">${safe(d.line2 || 'اتحاد طلاب الجامعة')}</div>
+            </td>
+          </tr>
+        </table>
       </td>
-      <td style="width:50%;text-align:center;vertical-align:middle;">
+      <td style="width:42%;text-align:center;vertical-align:middle;">
         <div style="font-size:20pt;font-weight:bold;color:#073b67;letter-spacing:1.5pt;line-height:1.1;">${safe(d.mainTitle || 'تـقـــرير')}</div>
         <div style="font-size:11pt;font-weight:bold;color:#1e3a5f;margin-top:2pt;">${safe(d.subTitle || 'إدارة اتحاد طلاب الجامعة')}</div>
       </td>
-      <td style="width:25%;text-align:left;vertical-align:middle;" dir="ltr">
-        <img src="${uniLogo}" width="${logoPx}" height="${logoPx}" style="width:${logoPx}px;height:${logoPx}px;display:block;float:left;">
+      <td style="width:20%;text-align:left;vertical-align:middle;" dir="ltr">
+        <img src="${unionLogo}" width="${logoPx}" height="${logoPx}" style="width:${logoPx}px;height:${logoPx}px;display:block;float:left;">
       </td>
     </tr>
   </table>
